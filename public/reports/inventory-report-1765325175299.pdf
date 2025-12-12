@@ -1,0 +1,38 @@
+
+Product: MacBook Air M3
+SKU: MBA3-512
+Category: Computers
+Stock: 0
+Min Stock: 8
+Max Stock: 50
+Cost: 1000
+Price: 1299.99
+Status: Out of Stock
+Created: 2025-12-09
+Updated: 2025-12-09
+
+
+Product: Samsung Galaxy S24
+SKU: SGS24-256
+Category: Electronics
+Stock: 30
+Min Stock: 15
+Max Stock: 80
+Cost: 700
+Price: 899.99
+Status: In Stock
+Created: 2025-12-09
+Updated: 2025-12-09
+
+
+Product: iPhone 15 Pro
+SKU: IP15P-128
+Category: Electronics
+Stock: 23
+Min Stock: 10
+Max Stock: 100
+Cost: 800
+Price: 999.99
+Status: In Stock
+Created: 2025-12-09
+Updated: 2025-12-09
