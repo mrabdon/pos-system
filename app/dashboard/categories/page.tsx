@@ -23,6 +23,7 @@ type Category = {
   sortOrder: number
   createdAt: string
   updatedAt: string
+  productCount?: number // Add product count to category type
 }
 
 export default function CategoriesPage() {
@@ -55,12 +56,77 @@ export default function CategoriesPage() {
 
   const fetchCategories = async () => {
     try {
-      const response = await fetch('/api/categories')
-      if (!response.ok) throw new Error('Failed to fetch categories')
-      const data = await response.json()
-      setCategories(data.categories || [])
+      setIsLoading(true)
+      
+      // Fetch categories
+      const categoriesResponse = await fetch('/api/categories')
+      if (!categoriesResponse.ok) throw new Error('Failed to fetch categories')
+      const categoriesData = await categoriesResponse.json()
+      const categoriesList = categoriesData.categories || []
+      
+      // Fetch product counts for each category
+      const categoriesWithCounts = await Promise.all(
+        categoriesList.map(async (category: Category) => {
+          try {
+            const productsResponse = await fetch(`/api/products?category=${category._id}`)
+            if (productsResponse.ok) {
+              const productsData = await productsResponse.json()
+              return {
+                ...category,
+                productCount: productsData.products?.length || 0
+              }
+            }
+            return { ...category, productCount: 0 }
+          } catch (error) {
+            console.error(`Error fetching products for category ${category.name}:`, error)
+            return { ...category, productCount: 0 }
+          }
+        })
+      )
+      
+      setCategories(categoriesWithCounts)
     } catch (error) {
       console.error('Error fetching categories:', error)
+      toast({
+        title: 'Error',
+        description: 'Failed to load categories',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  // Alternative: If you have an API endpoint that returns product counts by category
+  const fetchCategoriesWithProductCounts = async () => {
+    try {
+      setIsLoading(true)
+      
+      // Option 1: Fetch categories and product counts separately
+      const [categoriesResponse, productCountsResponse] = await Promise.all([
+        fetch('/api/categories'),
+        fetch('/api/products/count-by-category') // You'll need to create this endpoint
+      ])
+      
+      if (!categoriesResponse.ok) throw new Error('Failed to fetch categories')
+      if (!productCountsResponse.ok) throw new Error('Failed to fetch product counts')
+      
+      const categoriesData = await categoriesResponse.json()
+      const productCountsData = await productCountsResponse.json()
+      
+      // Map product counts to categories
+      const categoriesList = categoriesData.categories || []
+      const categoriesWithCounts = categoriesList.map((category: Category) => {
+        const countData = productCountsData.find((item: any) => item._id === category._id)
+        return {
+          ...category,
+          productCount: countData?.count || 0
+        }
+      })
+      
+      setCategories(categoriesWithCounts)
+    } catch (error) {
+      console.error('Error fetching categories with product counts:', error)
       toast({
         title: 'Error',
         description: 'Failed to load categories',
@@ -77,6 +143,7 @@ export default function CategoriesPage() {
       description: '',
       isActive: true,
       sortOrder: 0,
+      productCount: 0
     })
     setIsDialogOpen(true)
   }
@@ -87,6 +154,16 @@ export default function CategoriesPage() {
   }
 
   const handleDeleteClick = (category: Category) => {
+    // Check if category has products before allowing deletion
+    if (category.productCount && category.productCount > 0) {
+      toast({
+        title: 'Cannot Delete Category',
+        description: `This category has ${category.productCount} product(s). Remove or reassign products before deleting.`,
+        variant: 'destructive',
+      })
+      return
+    }
+    
     setCurrentCategory(category)
     setIsDeleteDialogOpen(true)
   }
@@ -199,7 +276,7 @@ export default function CategoriesPage() {
                   <TableHead>Description</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Products</TableHead>
-                  <TableHead>Sort Order</TableHead>
+                  {/* <TableHead>Sort Order</TableHead> */}
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -216,8 +293,17 @@ export default function CategoriesPage() {
                           {category.isActive ? 'Active' : 'Inactive'}
                         </Badge>
                       </TableCell>
-                      <TableCell>0</TableCell>
-                      <TableCell>{category.sortOrder}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center">
+                          <Badge variant="outline" className="mr-2">
+                            {category.productCount || 0}
+                          </Badge>
+                          <span className="text-sm text-muted-foreground">
+                            item{category.productCount !== 1 ? 's' : ''}
+                          </span>
+                        </div>
+                      </TableCell>
+                      {/* <TableCell>{category.sortOrder}</TableCell> */}
                       <TableCell className="text-right">
                         <div className="flex justify-end space-x-2">
                           <Button
@@ -230,8 +316,10 @@ export default function CategoriesPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="text-destructive hover:text-destructive"
+                            className={`text-destructive hover:text-destructive ${category.productCount && category.productCount > 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
                             onClick={() => handleDeleteClick(category)}
+                            // disabled={category.productCount && category.productCount > 0}
+                            title={category.productCount && category.productCount > 0 ? 'Cannot delete category with products' : 'Delete category'}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -286,7 +374,9 @@ export default function CategoriesPage() {
                   }
                 />
               </div>
-              <div className="grid gap-2">
+
+              
+              {/* <div className="grid gap-2">
                 <Label htmlFor="sortOrder">Sort Order</Label>
                 <Input
                   id="sortOrder"
@@ -296,7 +386,8 @@ export default function CategoriesPage() {
                     setCurrentCategory({ ...currentCategory, sortOrder: parseInt(e.target.value) || 0 } as Category)
                   }
                 />
-              </div>
+              </div> */}
+              
               <div className="flex items-center space-x-2">
                 <input
                   type="checkbox"
@@ -309,6 +400,11 @@ export default function CategoriesPage() {
                 />
                 <Label htmlFor="isActive">Active</Label>
               </div>
+              {currentCategory?._id && currentCategory?.productCount !== undefined && (
+                <div className="text-sm text-muted-foreground">
+                  This category contains {currentCategory.productCount} product{currentCategory.productCount !== 1 ? 's' : ''}.
+                </div>
+              )}
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
@@ -328,15 +424,26 @@ export default function CategoriesPage() {
           <DialogHeader>
             <DialogTitle>Delete Category</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete the category "{currentCategory?.name}"? This action cannot be undone.
+              Are you sure you want to delete the category "{currentCategory?.name}"?
+              {currentCategory?.productCount && currentCategory.productCount > 0 ? (
+                <span className="text-destructive font-medium block mt-1">
+                  This category has {currentCategory.productCount} product(s). Deleting it will remove all associated products!
+                </span>
+              ) : (
+                " This action cannot be undone."
+              )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleDelete}>
-              Delete
+            <Button 
+              variant="destructive" 
+              onClick={handleDelete}
+              disabled={currentCategory?.productCount && currentCategory.productCount > 0}
+            >
+              {currentCategory?.productCount && currentCategory.productCount > 0 ? 'Cannot Delete (Has Products)' : 'Delete'}
             </Button>
           </DialogFooter>
         </DialogContent>

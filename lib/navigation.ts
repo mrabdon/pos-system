@@ -94,12 +94,18 @@ export const navigationConfig = {
         //   icon: MessageSquareText,
         //   roles: ["admin", "manager"],
         // },
-        {
-          title: "MENU",
-          url: "/dashboard/menu",
-          icon: MessageSquareText,
-          roles: ["admin", "manager"],
-        },
+        // {
+        //   title: "MENU",
+        //   url: "/dashboard/menu",
+        //   icon: MessageSquareText,
+        //   roles: ["admin", "manager"],
+        // },
+        // {
+        //   title: "TEST",
+        //   url: "/dashboard/test",
+        //   icon: MessageSquareText,
+        //   roles: ["admin", "manager"],
+        // },
       ],
     },
     

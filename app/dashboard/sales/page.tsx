@@ -160,6 +160,253 @@ export default function SalesPage() {
     }
   }
 
+  // Print receipt functionality
+  const handlePrintReceipt = (sale: Sale) => {
+    try {
+      // Create a new window for printing
+      const printWindow = window.open('', '_blank', 'width=400,height=600')
+      
+      if (!printWindow) {
+        toast({
+          title: "Error",
+          description: "Please allow popups to print receipts",
+          variant: "destructive",
+        })
+        return
+      }
+
+      // Format the receipt HTML
+      const receiptHTML = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Receipt - ${sale.saleNumber}</title>
+          <style>
+            body {
+              font-family: 'Courier New', monospace;
+              margin: 0;
+              padding: 20px;
+              max-width: 300px;
+              margin: 0 auto;
+            }
+            .header {
+              text-align: center;
+              margin-bottom: 20px;
+              border-bottom: 1px dashed #000;
+              padding-bottom: 10px;
+            }
+            .store-name {
+              font-size: 18px;
+              font-weight: bold;
+              margin-bottom: 5px;
+            }
+            .store-info {
+              font-size: 12px;
+              color: #666;
+              margin-bottom: 3px;
+            }
+            .sale-info {
+              margin-bottom: 15px;
+              font-size: 12px;
+            }
+            .sale-info-row {
+              display: flex;
+              justify-content: space-between;
+              margin-bottom: 3px;
+            }
+            .items {
+              margin-bottom: 15px;
+            }
+            .item-row {
+              display: flex;
+              justify-content: space-between;
+              margin-bottom: 5px;
+              border-bottom: 1px dotted #ccc;
+              padding-bottom: 5px;
+            }
+            .item-details {
+              flex: 1;
+            }
+            .item-name {
+              font-weight: bold;
+              font-size: 13px;
+            }
+            .item-sku {
+              font-size: 11px;
+              color: #666;
+            }
+            .item-qty {
+              font-size: 12px;
+              color: #666;
+            }
+            .item-price {
+              text-align: right;
+              font-weight: bold;
+              font-size: 13px;
+            }
+            .totals {
+              margin-bottom: 15px;
+              font-size: 13px;
+            }
+            .total-row {
+              display: flex;
+              justify-content: space-between;
+              margin-bottom: 3px;
+            }
+            .grand-total {
+              font-weight: bold;
+              font-size: 16px;
+              border-top: 2px solid #000;
+              padding-top: 5px;
+              margin-top: 5px;
+            }
+            .payment-info {
+              margin-bottom: 15px;
+              font-size: 12px;
+            }
+            .footer {
+              text-align: center;
+              font-size: 11px;
+              color: #666;
+              border-top: 1px dashed #000;
+              padding-top: 10px;
+              margin-top: 20px;
+            }
+            @media print {
+              body {
+                margin: 0;
+                padding: 10px;
+              }
+              @page {
+                margin: 0;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div class="store-name">RGO BATSTATE-U</div>
+            <div class="store-info">ALANGILAN</div>
+            <div class="store-info">BATANGAS CITY</div>
+            <div class="store-info">(123) 456-7890</div>
+            <div class="store-info"></div>
+          </div>
+          
+          <div class="sale-info">
+            <div class="sale-info-row">
+              <span>Receipt #:</span>
+              <span>${sale.saleNumber}</span>
+            </div>
+            <div class="sale-info-row">
+              <span>Date:</span>
+              <span>${new Date(sale.createdAt).toLocaleDateString()}</span>
+            </div>
+            <div class="sale-info-row">
+              <span>Time:</span>
+              <span>${new Date(sale.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+            </div>
+            <div class="sale-info-row">
+              <span>Cashier:</span>
+              <span>${sale.cashierId?.name || "Unknown"}</span>
+            </div>
+            <div class="sale-info-row">
+              <span>Customer:</span>
+              <span>${sale.customerId?.name || "Walk-in Customer"}</span>
+            </div>
+          </div>
+          
+          <div class="items">
+            ${sale.items?.map(item => `
+              <div class="item-row">
+                <div class="item-details">
+                  <div class="item-name">${item.productId?.name || "Unknown"}</div>
+                  <div class="item-sku">${item.productId?.sku ? `SKU: ${item.productId.sku}` : ''}</div>
+                  <div class="item-qty">${item.quantity} × Php ${safeToFixed(item.unitPrice)}</div>
+                </div>
+                <div class="item-price">Php ${safeToFixed(item.total)}</div>
+              </div>
+            `).join('')}
+          </div>
+          
+          <div class="totals">
+            <div class="total-row">
+              <span>Subtotal:</span>
+              <span>Php ${safeToFixed(sale.subtotal)}</span>
+            </div>
+            ${sale.totalTax > 0 ? `
+              <div class="total-row">
+                <span>Tax:</span>
+                <span>Php ${safeToFixed(sale.totalTax)}</span>
+              </div>
+            ` : ''}
+            ${sale.totalDiscount > 0 ? `
+              <div class="total-row">
+                <span>Discount:</span>
+                <span style="color: green;">-Php ${safeToFixed(sale.totalDiscount)}</span>
+              </div>
+            ` : ''}
+            <div class="total-row grand-total">
+              <span>TOTAL:</span>
+              <span>Php ${safeToFixed(sale.totalAmount)}</span>
+            </div>
+          </div>
+          
+          <div class="payment-info">
+            <div class="sale-info-row">
+              <span>Payment:</span>
+              <span class="capitalize">${sale.payments?.[0]?.method || "Cash"}</span>
+            </div>
+            <div class="sale-info-row">
+              <span>Status:</span>
+              <span class="capitalize">${sale.status}</span>
+            </div>
+          </div>
+          
+          <div class="footer">
+            <div>Thank you for your purchase!</div>
+            <div>Items cannot be returned without original receipt</div>
+            <div style="margin-top: 10px;">www.yourstore.com</div>
+            <div>contact@yourstore.com</div>
+          </div>
+          
+          <script>
+            // Auto-print when the window loads
+            window.onload = function() {
+              setTimeout(function() {
+                window.print();
+              }, 500);
+              
+              // Close the window after printing (optional)
+              window.onafterprint = function() {
+                setTimeout(function() {
+                  window.close();
+                }, 1000);
+              };
+            };
+          </script>
+        </body>
+        </html>
+      `
+
+      // Write the receipt HTML to the new window
+      printWindow.document.open()
+      printWindow.document.write(receiptHTML)
+      printWindow.document.close()
+
+      toast({
+        title: "Printing Receipt",
+        description: "Opening receipt for printing...",
+      })
+    } catch (error) {
+      console.error("Error printing receipt:", error)
+      toast({
+        title: "Error",
+        description: "Failed to print receipt",
+        variant: "destructive",
+      })
+    }
+  }
+
   // Export functionality
   const handleExport = () => {
     try {
@@ -231,13 +478,26 @@ export default function SalesPage() {
 
   // Calculate stats from sales data with safe number handling
   const periodSales = getSalesByPeriod(statsPeriod)
-  const periodRevenue = periodSales.reduce((sum, sale) => {
-    return sum + safeNumber(sale.totalAmount)
-  }, 0)
+  // Filter out refunded sales from revenue calculation
+const periodRevenue = periodSales.reduce((sum, sale) => {
+  if (sale.status === "refunded") {
+    return sum // Don't add refunded sales to revenue
+  }
+  return sum + safeNumber(sale.totalAmount)
+}, 0)
+
+// Count only completed sales (not refunded or cancelled)
+const salesCount = periodSales.filter(sale => 
+  sale.status === "completed" || sale.status === "pending"
+).length
+
+const averageSale = salesCount > 0 ? periodRevenue / salesCount : 0
+const pendingSales = periodSales.filter(sale => sale.status === "pending").length
+
+// Also update the sales count display to be more accurate:
+const completedSalesCount = periodSales.filter(sale => sale.status === "completed").length
+
   
-  const salesCount = periodSales.length
-  const averageSale = salesCount > 0 ? periodRevenue / salesCount : 0
-  const pendingSales = sales.filter((sale) => sale.status === "pending").length
   
   console.log('Calculated stats:', {
     period: statsPeriod,
@@ -563,7 +823,11 @@ export default function SalesPage() {
                                 </div>
 
                                 <div className="flex gap-2">
-                                  <Button variant="outline" className="flex-1">
+                                  <Button 
+                                    variant="outline" 
+                                    className="flex-1"
+                                    onClick={() => selectedSale && handlePrintReceipt(selectedSale)}
+                                  >
                                     <Receipt className="h-4 w-4 mr-2" />
                                     Print Receipt
                                   </Button>

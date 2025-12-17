@@ -321,7 +321,7 @@ function EmployeesPageContent() {
                       <SelectItem value="admin">Administrator</SelectItem>
                       <SelectItem value="manager">Manager</SelectItem>
                       <SelectItem value="cashier">Cashier</SelectItem>
-                      <SelectItem value="inventory_manager">Inventory Manager</SelectItem>
+                      {/* <SelectItem value="inventory_manager">Inventory Manager</SelectItem> */}
                     </SelectContent>
                   </Select>
                 </div>

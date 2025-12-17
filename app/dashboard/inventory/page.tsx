@@ -289,10 +289,10 @@ export default function InventoryPage() {
           <p className="text-muted-foreground">Track and manage your stock levels</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setIsReportDialogOpen(true)}>
+          {/* <Button variant="outline" onClick={() => setIsReportDialogOpen(true)}>
             <FileText className="h-4 w-4 mr-2" />
             Stock Report
-          </Button>
+          </Button> */}
           <Button onClick={() => setIsAdjustmentDialogOpen(true)}>
             <Plus className="h-4 w-4 mr-2" />
             Stock Adjustment
@@ -394,14 +394,27 @@ export default function InventoryPage() {
                 <SelectTrigger>
                   <SelectValue placeholder="Select category" />
                 </SelectTrigger>
-                <SelectContent>
+                {/* <SelectContent>
                   <SelectItem value="all">All Categories</SelectItem>
                   {Array.from(new Set(inventory.map(p => p.category.name))).map(categoryName => (
                     <SelectItem key={categoryName} value={categoryName}>
                       {categoryName}
                     </SelectItem>
                   ))}
-                </SelectContent>
+                </SelectContent> */}
+                <SelectContent>
+  <SelectItem value="all">All Categories</SelectItem>
+  {Array.from(new Set(
+    inventory
+      .map(p => p.category?.name) // Use optional chaining
+      .filter(name => name) // Filter out null/undefined values
+  )).map(categoryName => (
+    <SelectItem key={categoryName} value={categoryName}>
+      {categoryName}
+    </SelectItem>
+  ))}
+</SelectContent>
+                
               </Select>
             </div>
             <div>

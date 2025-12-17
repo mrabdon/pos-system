@@ -641,10 +641,10 @@ export default function ProductsPage() {
                 ))}
               </SelectContent>
             </Select>
-            <Button variant="outline">
+            {/* <Button variant="outline">
               <Filter className="h-4 w-4 mr-2" />
               More Filters
-            </Button>
+            </Button> */}
           </div>
 
           {/* Products Table */}

@@ -53,7 +53,7 @@ export async function GET() {
     // Extract balance from response
     const balance = data.data?.acc_balance;
     const isActive = data.data?.active;
-    const currency = 'LKR'; // Notify.lk balance is always in LKR
+    const currency = 'PHP'; // Notify.lk balance is always in LKR
 
     if (balance === undefined) {
       console.error('Unexpected balance response format:', data);

@@ -26,7 +26,7 @@ export function CartItem({
   onUpdateQuantity,
   onUpdateDiscount,
   onRemove,
-  currency = 'LKR'
+  currency = 'PHP'
 }: CartItemProps) {
   const [localDiscount, setLocalDiscount] = useState(item.discount?.toString() || '')
   const [discountType, setDiscountType] = useState<'percentage' | 'fixed'>(item.discountType || 'percentage')

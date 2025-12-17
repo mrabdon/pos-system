@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { Search, ShoppingCart, Plus, Minus, Trash2, CreditCard, Scan, User, Printer, Receipt, Loader2, Calculator, X } from "lucide-react"
+import { Search, ShoppingCart, Plus, Minus, Trash2, CreditCard, Scan, User, Printer, Receipt, Loader2, Calculator, X, ChevronLeft, ChevronRight, Check } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -24,6 +24,14 @@ import { printerService } from '@/lib/services/printer-service'
 import { format } from 'date-fns'
 import { ProductCard } from "./components/ProductCard"
 import { CartItem } from "./components/CartItem"
+import { motion } from "framer-motion"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog"
 
 interface CartItem {
   id: string
@@ -63,6 +71,14 @@ interface UserSession {
   [key: string]: any
 }
 
+interface Customer {
+  _id: string
+  name: string
+  phone?: string
+  email?: string
+  address?: string
+}
+
 interface Printer {
   name: string
   type: "receipt" | "label" | "kitchen" | "thermal"
@@ -95,152 +111,269 @@ interface Sale {
   notes?: string
 }
 
+interface ReceiptData {
+  storeName: string
+  address: string
+  phone: string
+  items: Array<{
+    name: string
+    quantity: number
+    price: number
+  }>
+  subtotal: number
+  discount: number
+  total: number
+  cash: number
+  change: number
+  receiptNo: string
+  date: string
+  time: string
+  cashier: string
+  customer?: {
+    name: string
+    phone: string
+  }
+}
+
+// Receipt Dialog Component
+function ReceiptDialog({ 
+  receiptData, 
+  isOpen, 
+  onClose, 
+  currency 
+}: { 
+  receiptData: ReceiptData 
+  isOpen: boolean 
+  onClose: () => void 
+  currency: string 
+}) {
+  const receiptRef = useRef<HTMLDivElement>(null)
+  const { toast } = useToast()
+
+  const handlePrint = async () => {
+    try {
+      // Try to print using the printer service
+      const result = await printerService.printReceipt(receiptData)
+      
+      if (result.success) {
+        toast({
+          title: "Print Successful",
+          description: result.message,
+        })
+      } else {
+        // Show message that printing is not available
+        toast({
+          title: "Printing Not Available",
+          description: result.message || "Please use the printer service to print receipts",
+          variant: "default"
+        })
+      }
+    } catch (error) {
+      console.error('Print error:', error)
+      toast({
+        title: "Print Error",
+        description: "Failed to print receipt",
+        variant: "destructive"
+      })
+    }
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+  <div className="flex flex-col items-center text-center">
+    {/* Success animation */}
+    <div className="flex justify-center mb-4">
+      <motion.div
+        initial={{ scale: 0, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ duration: 0.5, type: "spring" }}
+        className="w-12 h-12 bg-green-500 rounded-full flex items-center justify-center"
+      >
+        <Check className="h-6 w-6 text-white" />
+      </motion.div>
+    </div>
+    
+    {/* DialogTitle handles the heading - DON'T add another h2 inside */}
+    <DialogTitle className="text-xl font-bold">
+      Sale Completed
+    </DialogTitle>
+    
+    {/* Subtitle - regular paragraph */}
+    <p className="text-sm text-gray-500 mt-1">
+      Receipt #{receiptData.receiptNo}
+    </p>
+  </div>
+</DialogHeader>
+        
+        {/* Receipt Preview */}
+        <div className="bg-gray-50 p-4 rounded-lg border max-h-[400px] overflow-y-auto">
+          <div ref={receiptRef} className="receipt-preview">
+            {/* Store Info */}
+            {/* <div className="text-center mb-4">
+              <h3 className="font-bold text-lg">{receiptData.storeName}</h3>
+              {receiptData.address && (
+                <p className="text-xs text-gray-600">{receiptData.address}</p>
+              )}
+              {receiptData.phone && (
+                <p className="text-xs text-gray-600">Tel: {receiptData.phone}</p>
+              )}
+            </div> */}
+
+            {/* <Separator className="my-3" /> */}
+
+            {/* Receipt Info */}
+            <div className="flex justify-between text-sm mb-2">
+              <div>
+                <div className="font-medium">Receipt #</div>
+                <div>{receiptData.receiptNo}</div>
+              </div>
+              <div className="text-right">
+                <div className="font-medium">Date & Time</div>
+                <div>
+                  {receiptData.date} {receiptData.time}
+                </div>
+              </div>
+            </div>
+
+            <div className="text-sm mb-3">
+              <div className="font-medium">Cashier</div>
+              <div>{receiptData.cashier}</div>
+            </div>
+
+            {/* Customer */}
+            {receiptData.customer && (
+              <div className="text-sm mb-4 p-2 bg-blue-50 rounded border border-blue-100">
+                <div className="font-medium text-blue-700">Customer</div>
+                <div>{receiptData.customer.name}</div>
+                {receiptData.customer.phone && (
+                  <div className="text-xs">Phone: {receiptData.customer.phone}</div>
+                )}
+              </div>
+            )}
+
+            <Separator className="my-3" />
+
+            {/* Items */}
+            <div className="mb-4">
+              <div className="font-medium text-sm mb-2">ITEMS</div>
+              <div className="space-y-1">
+                {receiptData.items.map((item, index) => (
+                  <div key={index} className="flex justify-between text-sm">
+                    <div className="flex-1">
+                      <span className="font-medium">{item.quantity} x</span> {item.name}
+                    </div>
+                    <div className="font-medium">
+                      {item.price.toFixed(2)} {currency}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <Separator className="my-3" />
+
+            {/* Totals */}
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span>Subtotal:</span>
+                <span className="font-medium">
+                  {receiptData.subtotal.toFixed(2)} {currency}
+                </span>
+              </div>
+              
+              {receiptData.discount > 0 && (
+                <div className="flex justify-between text-sm text-green-600">
+                  <span>Discount:</span>
+                  <span className="font-medium">
+                    -{receiptData.discount.toFixed(2)} {currency}
+                  </span>
+                </div>
+              )}
+              
+              <div className="flex justify-between font-bold text-base pt-2 border-t">
+                <span>TOTAL:</span>
+                <span>
+                  {receiptData.total.toFixed(2)} {currency}
+                </span>
+              </div>
+              
+              <div className="flex justify-between text-sm pt-2">
+                <span>Cash:</span>
+                <span className="font-medium">
+                  {receiptData.cash.toFixed(2)} {currency}
+                </span>
+              </div>
+              
+              <div className="flex justify-between text-sm">
+                <span>Change:</span>
+                <span className="font-medium">
+                  {receiptData.change.toFixed(2)} {currency}
+                </span>
+              </div>
+            </div>
+
+            {/* <Separator className="my-4" /> */}
+
+            {/* Footer */}
+            {/* <div className="text-center">
+              <p className="text-sm text-gray-600">Thank you for your business!</p>
+              <p className="text-xs text-gray-500 mt-1">
+                {new Date().getFullYear()} {receiptData.storeName}
+              </p>
+            </div> */}
+          </div>
+        </div>
+
+        <DialogFooter className="sm:justify-between gap-2">
+          <Button
+            variant="outline"
+            onClick={onClose}
+            className="flex-1"
+          >
+            Close
+          </Button>
+          <Button
+            onClick={handlePrint}
+            className="flex-1 bg-blue-600 hover:bg-blue-700"
+          >
+            <Printer className="h-4 w-4 mr-2" />
+            Print Receipt
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
 // This is a client component that handles the POS interface
 function POSPageContent() {
   const { data: session, status } = useSession()
   const router = useRouter()
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const categoriesContainerRef = useRef<HTMLDivElement>(null)
   const { toast } = useToast()
   
-  // Redirect to login if not authenticated
-  useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.push('/auth/signin?callbackUrl=/dashboard/pos')
-    }
-  }, [status, router])
-
-  // Focus search input on load and handle barcode scanner input
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Only process if we're not in an input field (to avoid interfering with form inputs)
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-        return;
-      }
-
-      // If a key is pressed and it's not a modifier key, focus the barcode input
-      if (e.key.length === 1 || e.key === 'Enter' || e.key === 'Tab' || e.key === 'Backspace') {
-        if (searchInputRef.current) {
-          searchInputRef.current.focus();
-          
-          // If it's a character key, append it to the input value
-          if (e.key.length === 1 && /[0-9a-zA-Z]/.test(e.key)) {
-            const currentValue = searchInputRef.current.value || '';
-            searchInputRef.current.value = currentValue + e.key;
-            e.preventDefault();
-          }
-          
-          // If it's Enter, process the barcode
-          if (e.key === 'Enter') {
-            const searchTerm = searchInputRef.current.value.trim();
-            if (searchTerm) {
-              handleBarcodeScan(searchTerm);
-              searchInputRef.current.value = '';
-              searchInputRef.current.focus(); // Keep focus after scan
-            }
-            e.preventDefault();
-          }
-        }
-      }
-    };
-
-    // Focus the barcode input when the component mounts
-    if (searchInputRef.current) {
-      searchInputRef.current.focus();
-    }
-
-    // Add event listener for keydown events
-    window.addEventListener('keydown', handleKeyDown);
-    
-    // Cleanup
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
-  
-
-  // Handle barcode scan
-  const handleBarcodeScan = async (barcode: string) => {
-    if (!barcode) return;
-    
-    try {
-      const response = await fetch(`/api/products?search=${barcode}`);
-      const data = await response.json();
-      
-      if (data.products && data.products.length > 0) {
-        const product = data.products[0];
-        addToCart(product);
-        
-        // Show success toast
-        toast({
-          title: 'Product added',
-          description: `Added ${product.name} to cart`,
-        });
-        
-        if (typeof window !== 'undefined' && window.Audio) {
-          const audio = new Audio('/sounds/beep.mp3');
-          audio.play().catch(e => console.log('Audio play failed:', e));
-        }
-        
-        setSearchTerm('');
-        setDebouncedSearchTerm('');
-      } else {
-        toast({
-          title: 'Product not found',
-          description: `No product found with SKU: ${barcode}`,
-          variant: 'destructive'
-        });
-        
-        // Play error sound (optional)
-        if (typeof window !== 'undefined' && window.Audio) {
-          const audio = new Audio('/sounds/error.mp3');
-          audio.play().catch(e => console.log('Audio play failed:', e));
-        }
-      }
-    } catch (error) {
-      console.error('Error looking up product:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to look up product',
-        variant: 'destructive'
-      });
-    } finally {
-      // Always ensure the barcode input is focused after scan attempt
-      if (searchInputRef.current) {
-        searchInputRef.current.value = '';
-        searchInputRef.current.focus();
-      }
-    }
-  };
-  
-  // Show loading state while checking authentication
-  if (status === 'loading' || !session?.user) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50">
-        <div className="flex flex-col items-center space-y-4">
-          <Loader2 className="h-12 w-12 text-blue-600 animate-spin" />
-          <p className="text-gray-600">Loading POS system...</p>
-        </div>
-      </div>
-    )
-  }
-
+  // State variables
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
+  const [customerSearch, setCustomerSearch] = useState("")
+  const [customerSearchResults, setCustomerSearchResults] = useState<Customer[]>([])
+  const [isSearchingCustomers, setIsSearchingCustomers] = useState(false)
+  const [showCustomerForm, setShowCustomerForm] = useState(false)
+  const [newCustomer, setNewCustomer] = useState({
+    name: "",
+    phone: "",
+    email: "",
+    address: "",
+  })
   const [showPaymentDialog, setShowPaymentDialog] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("")
   const [productNameFilter, setProductNameFilter] = useState("")
   const [searchName, setSearchName] = useState("")
   const [selectedCategory, setSelectedCategory] = useState("all")
-  
-  // Debounce search term
-  useEffect(() => {
-    const timerId = setTimeout(() => {
-      setDebouncedSearchTerm(searchTerm);
-    }, 500);
-
-    return () => {
-      clearTimeout(timerId);
-    };
-  }, [searchTerm]);
   const [customer, setCustomer] = useState("")
   const [paymentMethod, setPaymentMethod] = useState("cash")
   const [discount, setDiscount] = useState(0)
@@ -249,16 +382,7 @@ function POSPageContent() {
   const [connectedPrinter, setConnectedPrinter] = useState<Printer | null>(null)
   const receiptRef = useRef<HTMLDivElement>(null)
   const cartItemsRef = useRef<HTMLDivElement>(null)
-  
   const [cart, setCart] = useState<CartItem[]>([])
-  
-  // Auto-scroll cart to bottom when items change
-  useEffect(() => {
-    if (cartItemsRef.current) {
-      cartItemsRef.current.scrollTop = cartItemsRef.current.scrollHeight
-    }
-  }, [cart])
-  
   const [saleResponse, setSaleResponse] = useState<{ data?: { sale: Sale } } | null>(null)
   const [payments, setPayments] = useState<Array<{
     method: string
@@ -269,20 +393,131 @@ function POSPageContent() {
   }>>([{ method: "cash", amount: 0 }])
   const [remainingAmount, setRemainingAmount] = useState(0)
   const [showBillPreview, setShowBillPreview] = useState(false)
+  
+  // Receipt Dialog State
+  const [showReceiptDialog, setShowReceiptDialog] = useState(false)
+  const [currentReceiptData, setCurrentReceiptData] = useState<ReceiptData | null>(null)
+  
+  // Store Details
+  const [storeDetails, setStoreDetails] = useState<{
+    name: string;
+    address: {
+      street: string;
+      city: string;
+      state: string;
+      zipCode: string;
+    };
+    phone: string;
+    email?: string;
+    taxNumber?: string;
+  } | null>(null)
 
-  const handleNameSearch = () => {
-    if (searchName.trim() === '') {
-      setProductNameFilter('')
-    } else {
-      setProductNameFilter(searchName)
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      router.push('/auth/signin?callbackUrl=/dashboard/pos')
     }
-  }
+  }, [status, router])
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      handleNameSearch()
+  // Focus search input on load and handle barcode scanner input
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return
+      }
+
+      if (e.key.length === 1 || e.key === 'Enter' || e.key === 'Tab' || e.key === 'Backspace') {
+        if (searchInputRef.current) {
+          searchInputRef.current.focus()
+          
+          if (e.key.length === 1 && /[0-9a-zA-Z]/.test(e.key)) {
+            const currentValue = searchInputRef.current.value || ''
+            searchInputRef.current.value = currentValue + e.key
+            e.preventDefault()
+          }
+          
+          if (e.key === 'Enter') {
+            const searchTerm = searchInputRef.current.value.trim()
+            if (searchTerm) {
+              handleBarcodeScan(searchTerm)
+              searchInputRef.current.value = ''
+              searchInputRef.current.focus()
+            }
+            e.preventDefault()
+          }
+        }
+      }
     }
-  }
+
+    if (searchInputRef.current) {
+      searchInputRef.current.focus()
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [])
+
+  // Fetch store details
+  useEffect(() => {
+    const fetchStoreDetails = async () => {
+      try {
+        const response = await fetch('/api/store')
+        const data = await response.json()
+        if (data.store) {
+          const store = data.store
+          
+          setStoreDetails({
+            name: store.name,
+            address: {
+              street: store.address?.street || '',
+              city: store.address?.city || '',
+              state: store.address?.state || '',
+              zipCode: store.address?.zipCode || '',
+            },
+            phone: store.phone || '',
+            email: store.email,
+            taxNumber: store.taxNumber
+          })
+        }
+      } catch (error) {
+        console.error('Error fetching store details:', error)
+      }
+    }
+  
+    fetchStoreDetails()
+  }, [])
+
+  // Debounce search term
+  useEffect(() => {
+    const timerId = setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm)
+    }, 500)
+
+    return () => {
+      clearTimeout(timerId)
+    }
+  }, [searchTerm])
+
+  // Auto-scroll cart to bottom when items change
+  useEffect(() => {
+    if (cartItemsRef.current) {
+      cartItemsRef.current.scrollTop = cartItemsRef.current.scrollHeight
+    }
+  }, [cart])
+
+  // Debounce customer search
+  useEffect(() => {
+    const timerId = setTimeout(() => {
+      searchCustomers(customerSearch)
+    }, 300)
+
+    return () => {
+      clearTimeout(timerId)
+    }
+  }, [customerSearch])
 
   // Fetch products from API
   const {
@@ -296,12 +531,12 @@ function POSPageContent() {
   // Fetch categories from API
   const { data: categoriesData } = useApi<{ categories: Array<{ _id: string; name: string }> }>("/api/categories")
 
-  const products = productsData?.products || []
-  const categories = ["all", ...(categoriesData?.categories?.map((cat) => cat.name) || [])]
-
   // Get store settings including currency
   const { data: storeData } = useApi<{ store: { currency: string } }>("/api/store/settings")
-  const currency = storeData?.store?.currency || "LKR"
+
+  const products = productsData?.products || []
+  const categories = ["all", ...(categoriesData?.categories?.map((cat) => cat.name) || [])]
+  const currency = storeData?.store?.currency || "PHP"
 
   // Calculate totals and discounts
   const { subtotal, itemDiscounts, totalItemDiscount } = cart.reduce((acc, item) => {
@@ -334,13 +569,179 @@ function POSPageContent() {
     totalItemDiscount: 0 
   })
   
-  // Apply cart-wide discount if no item-level discounts
   const hasItemDiscounts = cart.some(item => item.discount && item.discount > 0)
   const cartDiscount = hasItemDiscounts ? 0 : (subtotal * discount) / 100
   const total = subtotal - (hasItemDiscounts ? totalItemDiscount : cartDiscount)
 
-  // Remove the useEffect for automatic printer detection
-  // Instead, create a function to check printers on demand
+  // Update initial payment amount when total changes
+  useEffect(() => {
+    if (cart.length > 0) {
+      // Only update if the payment amount is different from total
+      setPayments(prevPayments => {
+        if (prevPayments[0]?.amount === total && prevPayments.length === 1) {
+          return prevPayments // No change needed
+        }
+        
+        // Update first payment to match total
+        const newPayments = [...prevPayments]
+        if (newPayments.length === 0) {
+          newPayments.push({ method: "cash", amount: total })
+        } else {
+          newPayments[0] = { 
+            ...newPayments[0], 
+            method: "cash", 
+            amount: total 
+          }
+        }
+        return newPayments
+      })
+      setRemainingAmount(0)
+    } else {
+      // Clear cart, reset payments
+      setPayments([{ method: "cash", amount: 0 }])
+      setRemainingAmount(0)
+    }
+  }, [total, cart.length])
+
+  // Functions
+  const searchCustomers = async (searchTerm: string) => {
+    if (!searchTerm.trim()) {
+      setCustomerSearchResults([])
+      return
+    }
+
+    try {
+      setIsSearchingCustomers(true)
+      const response = await fetch(`/api/customers?search=${encodeURIComponent(searchTerm)}`)
+      const data = await response.json()
+      if (data.customers) {
+        setCustomerSearchResults(data.customers.slice(0, 5))
+      }
+    } catch (error) {
+      console.error('Error searching customers:', error)
+      toast({
+        title: "Error",
+        description: "Failed to search customers",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSearchingCustomers(false)
+    }
+  }
+
+  const handleCustomerSelect = (customer: Customer) => {
+    setSelectedCustomer(customer)
+    setCustomerSearchResults([])
+    setCustomerSearch("")
+    
+    toast({
+      title: "Customer Selected",
+      description: `${customer.name} added to sale`,
+    })
+  }
+
+  const handleClearCustomer = () => {
+    setSelectedCustomer(null)
+    setCustomerSearch("")
+    setCustomerSearchResults([])
+  }
+
+  const handleCreateCustomer = async () => {
+    if (!newCustomer.name.trim()) {
+      toast({
+        title: "Validation Error",
+        description: "Customer name is required",
+        variant: "destructive",
+      })
+      return
+    }
+
+    try {
+      const response = await fetch('/api/customers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(newCustomer),
+      })
+
+      const data = await response.json()
+
+      if (data.customer) {
+        setSelectedCustomer(data.customer)
+        setShowCustomerForm(false)
+        setNewCustomer({
+          name: "",
+          phone: "",
+          email: "",
+          address: "",
+        })
+        
+        toast({
+          title: "Success",
+          description: "Customer created and added to sale",
+        })
+      }
+    } catch (error) {
+      console.error('Error creating customer:', error)
+      toast({
+        title: "Error",
+        description: "Failed to create customer",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handleBarcodeScan = async (barcode: string) => {
+    if (!barcode) return
+    
+    try {
+      const response = await fetch(`/api/products?search=${barcode}`)
+      const data = await response.json()
+      
+      if (data.products && data.products.length > 0) {
+        const product = data.products[0]
+        addToCart(product)
+        
+        toast({
+          title: 'Product added',
+          description: `Added ${product.name} to cart`,
+        })
+        
+        if (typeof window !== 'undefined' && window.Audio) {
+          const audio = new Audio('/sounds/beep.mp3')
+          audio.play().catch(e => console.log('Audio play failed:', e))
+        }
+        
+        setSearchTerm('')
+        setDebouncedSearchTerm('')
+      } else {
+        toast({
+          title: 'Product not found',
+          description: `No product found with SKU: ${barcode}`,
+          variant: 'destructive'
+        })
+        
+        if (typeof window !== 'undefined' && window.Audio) {
+          const audio = new Audio('/sounds/error.mp3')
+          audio.play().catch(e => console.log('Audio play failed:', e))
+        }
+      }
+    } catch (error) {
+      console.error('Error looking up product:', error)
+      toast({
+        title: 'Error',
+        description: 'Failed to look up product',
+        variant: 'destructive'
+      })
+    } finally {
+      if (searchInputRef.current) {
+        searchInputRef.current.value = ''
+        searchInputRef.current.focus()
+      }
+    }
+  }
+
   const checkPrinters = async () => {
     try {
       const printers = await detectPrinters()
@@ -355,18 +756,19 @@ function POSPageContent() {
     }
   }
 
-  // Update initial payment amount when total changes
-  useEffect(() => {
-    if (cart.length > 0) {
-      const newPayments = [...payments]
-      newPayments[0].amount = total
-      setPayments(newPayments)
-      setRemainingAmount(0)
+  const handleNameSearch = () => {
+    if (searchName.trim() === '') {
+      setProductNameFilter('')
     } else {
-      setPayments([{ method: "cash", amount: 0 }])
-      setRemainingAmount(0)
+      setProductNameFilter(searchName)
     }
-  }, [total, cart.length])
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      handleNameSearch()
+    }
+  }
 
   const addToCart = (product: Product) => {
     if (product.currentStock <= 0) {
@@ -432,23 +834,21 @@ function POSPageContent() {
     setCustomer("")
     setDiscount(0)
     setNotes("")
+    setSelectedCustomer(null)
   }
 
   const handlePrintReceipt = async (sale: Sale) => {
     if (!receiptRef.current) return
 
     try {
-      // First check if we have a printer, if not try to detect one
       if (!connectedPrinter) {
         const printerFound = await checkPrinters()
         if (!printerFound) {
-          // If no printer found, show preview dialog
           setShowBillPreview(true)
           return
         }
       }
 
-      // Try to print if we have a printer
       if (connectedPrinter) {
         await printReceipt(receiptRef.current)
       } else {
@@ -465,180 +865,73 @@ function POSPageContent() {
     }
   }
 
-  const [storeDetails, setStoreDetails] = useState<{
-    name: string;
-    address: {
-      street: string;
-      city: string;
-      state: string;
-      zipCode: string;
-    //  country: string;
-    };
-    phone: string;
-    email?: string;
-    taxNumber?: string;
-  } | null>(null);
+  // Payment handlers with useCallback to prevent infinite loops
+  const handleAmountTenderedChange = useCallback((value: string, index: number) => {
+    const amountTendered = Math.round((parseFloat(value) || 0) * 100) / 100
+    setPayments(prevPayments => {
+      const payment = prevPayments[index]
+      const change = payment.method === "cash" 
+        ? Math.round(Math.max(0, amountTendered - payment.amount) * 100) / 100 
+        : 0
 
-  useEffect(() => {
-    const fetchStoreDetails = async () => {
-      try {
-        const response = await fetch('/api/store');
-        const data = await response.json();
-        if (data.store) {
-          const store = data.store;
-          
-          setStoreDetails({
-            name: store.name,
-            address: {
-              street: store.address?.street || '',
-              city: store.address?.city || '',
-              state: store.address?.state || '',
-              zipCode: store.address?.zipCode || '',
-          //    country: store.address?.country || ''
-            },
-            phone: store.phone || '',
-            email: store.email,
-            taxNumber: store.taxNumber
-          });
-        }
-      } catch (error) {
-        console.error('Error fetching store details:', error);
+      const newPayments = [...prevPayments]
+      newPayments[index] = {
+        ...newPayments[index],
+        amountTendered,
+        change,
       }
-    };
-  
-    fetchStoreDetails();
-  }, []);
-  const handlePaymentConfirm = async (payments: Array<{
-    method: string
-    amount: number
-    amountTendered?: number
-    change?: number
-    reference?: string
-  }>) => {
-    if (cart.length === 0) {
-      toast({
-        title: "Empty Cart",
-        description: "Please add items to cart before checkout.",
-      })
-      return
-    }
+      return newPayments
+    })
+  }, [])
 
-    if (!session?.user?.id) {
-      toast({
-        title: "Authentication Required",
-        description: "Please sign in to complete your purchase.",
-      })
-      router.push('/auth/signin?callbackUrl=/dashboard/pos')
-      return
-    }
-
-    setIsProcessing(true)
-
-    try {
-      const totalPaid = payments.reduce((sum, payment) => sum + payment.amount, 0)
-      const paymentStatus = totalPaid >= total ? "fully_paid" : "partially_paid"
-
-      const saleData = {
-        items: cart.map((item) => ({
-          productId: item.id,
-          quantity: item.quantity,
-          unitPrice: item.price,
-          total: item.price * item.quantity,
-        })),
-        subtotal,
-        totalDiscount: cartDiscount,
-        totalAmount: total,
-        payments: payments.map(payment => ({
-          method: payment.method,
-          amount: payment.amount,
-          amountTendered: payment.amountTendered,
-          change: payment.change,
-          reference: payment.reference,
-          status: "completed",
-        })),
-        remainingBalance: Math.max(0, total - totalPaid),
-        paymentStatus,
-        status: paymentStatus === "fully_paid" ? "completed" : "pending",
-        notes,
-        storeId: session.user.storeId || 'default-store-id',
-        cashierId: session.user.id,
-        customerId: customer || undefined,
+  const handlePaymentMethodChange = useCallback((value: string, index: number) => {
+    setPayments(prevPayments => {
+      const newPayments = [...prevPayments]
+      newPayments[index] = {
+        ...newPayments[index],
+        method: value,
+        amountTendered: undefined,
+        change: undefined,
       }
+      return newPayments
+    })
+  }, [])
 
-      const { data, error } = await apiCall<{ sale: Sale }>("/api/sales", {
-        method: "POST",
-        body: JSON.stringify(saleData),
-      })
+  const handleAmountChange = useCallback((value: string, index: number) => {
+    const amount = Math.round((parseFloat(value) || 0) * 100) / 100
+    setPayments(prevPayments => {
+      const newPayments = [...prevPayments]
+      newPayments[index] = { ...newPayments[index], amount }
+      
+      // Calculate remaining amount
+      const totalPaid = newPayments.reduce((sum, payment) => sum + (payment.amount || 0), 0)
+      setRemainingAmount(Math.max(0, total - totalPaid))
+      
+      return newPayments
+    })
+  }, [total])
 
-      if (error) {
-        toast({
-          title: "Error",
-          description: error,
-        })
-        return
-      }
+  const handleReferenceChange = useCallback((value: string, index: number) => {
+    setPayments(prevPayments => {
+      const newPayments = [...prevPayments]
+      newPayments[index] = { ...newPayments[index], reference: value }
+      return newPayments
+    })
+  }, [])
 
-      if (data?.sale) {
-        // Print receipt using direct printing service
-        try {
-          const cashPayment = payments.find(p => p.method === 'cash')
-          await printerService.printReceipt({
-            storeName: storeDetails?.name || "Your Store",
-            address: storeDetails?.address 
-              ? `${storeDetails.address.street}, ${storeDetails.address.city}`
-              : "",
-            phone: storeDetails?.phone || "",
-            items: cart.map(item => ({
-              name: item.name,
-              quantity: item.quantity,
-              price: item.price * item.quantity
-            })),
-            subtotal,
-            discount: cartDiscount,
-            total,
-            cash: cashPayment?.amountTendered || total,
-            change: cashPayment?.change || 0,
-            receiptNo: data.sale.saleNumber,
-            date: format(new Date(data.sale.createdAt), "dd/MM/yyyy"),
-            time: format(new Date(data.sale.createdAt), "hh:mm a"),
-            cashier: data.sale.cashierId?.name || "Admin",
-           // taxNumber: storeDetails?.taxNumber
-          })
-        } catch (printError) {
-          console.error('Printing error:', printError)
-          toast({
-            title: "Printing Error",
-            description: "Failed to print receipt. Please check your printer connection.",
-            variant: "destructive",
-          })
-        }
+  const handleRemovePayment = useCallback((index: number) => {
+    setPayments(prevPayments => {
+      const newPayments = prevPayments.filter((_, i) => i !== index)
+      
+      // Calculate remaining after removal
+      const totalPaid = newPayments.reduce((sum, payment) => sum + (payment.amount || 0), 0)
+      setRemainingAmount(Math.max(0, total - totalPaid))
+      
+      return newPayments
+    })
+  }, [total])
 
-        // Show success message
-        toast({
-          title: paymentStatus === "fully_paid" ? "Sale Completed" : "Partial Payment Recorded",
-          description: `Sale ${data.sale.saleNumber} ${paymentStatus === "fully_paid" ? "completed" : "recorded"} successfully!`,
-        })
-
-        // Reset cart and other state
-        clearCart()
-        setIsProcessing(false)
-        setShowPaymentDialog(false)
-        
-        // Refresh the product list to update stock levels
-        await refetchProducts()
-      }
-    } catch (error) {
-      console.error("Error creating sale:", error)
-      toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to create sale",
-      })
-    } finally {
-      setIsProcessing(false)
-    }
-  }
-
-  const handleAddPayment = () => {
+  const handleAddPayment = useCallback(() => {
     if (remainingAmount <= 0) {
       toast({
         title: "Cannot add more payments",
@@ -647,129 +940,201 @@ function POSPageContent() {
       })
       return
     }
-    setPayments([...payments, { method: "cash", amount: remainingAmount }])
+    setPayments(prevPayments => [...prevPayments, { method: "cash", amount: remainingAmount }])
+  }, [remainingAmount, toast])
+
+  // Replace the handlePaymentConfirm function with this:
+const handlePaymentConfirm = async () => {
+  if (cart.length === 0) {
+    toast({
+      title: "Empty Cart",
+      description: "Please add items to cart before checkout.",
+      variant: "destructive"
+    })
+    return
   }
 
-  const handleRemovePayment = (index: number) => {
-    const newPayments = payments.filter((_, i) => i !== index)
-    setPayments(newPayments)
-    calculateRemaining(newPayments)
+  if (!session?.user?.id) {
+    toast({
+      title: "Authentication Required",
+      description: "Please sign in to complete your purchase.",
+      variant: "destructive"
+    })
+    router.push('/auth/signin?callbackUrl=/dashboard/pos')
+    return
   }
 
-  const calculateRemaining = (currentPayments: typeof payments) => {
-    const totalPaid = currentPayments.reduce((sum, payment) => sum + (payment.amount || 0), 0)
-    setRemainingAmount(total - totalPaid)
-  }
+  setIsProcessing(true)
 
-  const handlePaymentMethodChange = (value: string, index: number) => {
-    const newPayments = [...payments]
-    newPayments[index] = {
-      ...newPayments[index],
-      method: value,
-      amountTendered: undefined,
-      change: undefined,
+  try {
+    // Calculate total paid
+    const totalPaid = payments.reduce((sum, payment) => sum + (payment.amount || 0), 0)
+    const paymentStatus = totalPaid >= total ? "fully_paid" : "partially_paid"
+
+    // Get cash payment details
+    const cashPayment = payments.find(p => p.method === 'cash')
+    const cashAmount = cashPayment?.amountTendered || total
+    const changeAmount = cashPayment?.change || 0
+
+    // Prepare sale data
+    const saleData = {
+      items: cart.map((item) => ({
+        productId: item.id,
+        quantity: item.quantity,
+        unitPrice: item.price,
+        total: item.price * item.quantity,
+        discount: item.discount || 0,
+        discountType: item.discountType || 'none'
+      })),
+      subtotal,
+      totalDiscount: cartDiscount + totalItemDiscount,
+      totalAmount: total,
+      payments: payments.map(payment => ({
+        method: payment.method,
+        amount: payment.amount,
+        amountTendered: payment.amountTendered,
+        change: payment.change,
+        reference: payment.reference,
+        status: "completed",
+      })),
+      remainingBalance: Math.max(0, total - totalPaid),
+      paymentStatus,
+      status: paymentStatus === "fully_paid" ? "completed" : "pending",
+      notes,
+      storeId: session.user.storeId || 'default-store-id',
+      cashierId: session.user.id,
+      customerId: customer || undefined,
+      customerDetails: selectedCustomer ? {
+        name: selectedCustomer.name,
+        phone: selectedCustomer.phone,
+        email: selectedCustomer.email,
+        address: selectedCustomer.address
+      } : undefined
     }
-    setPayments(newPayments)
-  }
 
-  const handleAmountChange = (value: string, index: number) => {
-    // Round to 2 decimal places to avoid floating point precision issues
-    const amount = Math.round((parseFloat(value) || 0) * 100) / 100
-    const newPayments = [...payments]
-    newPayments[index] = { ...newPayments[index], amount }
-    setPayments(newPayments)
-    calculateRemaining(newPayments)
-  }
+    // Call API to create sale
+    const { data, error } = await apiCall<{ sale: Sale }>("/api/sales", {
+      method: "POST",
+      body: JSON.stringify(saleData),
+    })
 
-  const handleAmountTenderedChange = (value: string, index: number) => {
-    // Round to 2 decimal places to avoid floating point precision issues
-    const amountTendered = Math.round((parseFloat(value) || 0) * 100) / 100
-    const payment = payments[index]
-    // Round the change calculation to 2 decimal places
-    const change = payment.method === "cash" ? Math.round(Math.max(0, amountTendered - payment.amount) * 100) / 100 : 0
-
-    const newPayments = [...payments]
-    newPayments[index] = {
-      ...newPayments[index],
-      amountTendered,
-      change,
+    if (error) {
+      toast({
+        title: "Error",
+        description: error,
+        variant: "destructive"
+      })
+      return
     }
-    setPayments(newPayments)
+
+    if (data?.sale) {
+      // Prepare receipt data for dialog
+      const receiptData = {
+        storeName: storeDetails?.name || "Your Store",
+        address: storeDetails?.address 
+          ? `${storeDetails.address.street}, ${storeDetails.address.city}`
+          : "",
+        phone: storeDetails?.phone || "",
+        items: cart.map(item => ({
+          name: item.name,
+          quantity: item.quantity,
+          price: item.price * item.quantity
+        })),
+        subtotal,
+        discount: hasItemDiscounts ? totalItemDiscount : cartDiscount,
+        total,
+        cash: cashAmount,
+        change: changeAmount,
+        receiptNo: data.sale.saleNumber,
+        date: format(new Date(), "dd/MM/yyyy"),
+        time: format(new Date(), "hh:mm a"),
+        cashier: session.user.name || "Cashier",
+        customer: selectedCustomer ? {
+          name: selectedCustomer.name,
+          phone: selectedCustomer.phone || ""
+        } : undefined
+      }
+
+      // Store receipt data for dialog
+      setCurrentReceiptData(receiptData)
+
+      // Show success message
+      toast({
+        title: paymentStatus === "fully_paid" ? "Sale Completed" : "Partial Payment Recorded",
+        description: `Sale ${data.sale.saleNumber} ${paymentStatus === "fully_paid" ? "completed" : "recorded"} successfully!`,
+      })
+
+      // Play success sound
+      if (typeof window !== 'undefined' && window.Audio) {
+        try {
+          const audio = new Audio('/sounds/success.mp3')
+          audio.play().catch(e => console.log('Audio play failed:', e))
+        } catch (e) {
+          console.log('Sound playback error:', e)
+        }
+      }
+
+      // Reset cart and show receipt dialog
+      clearCart()
+      setIsProcessing(false)
+      setShowReceiptDialog(true)
+      
+      // Refresh product list
+      await refetchProducts()
+    }
+  } catch (error) {
+    console.error("Error creating sale:", error)
+    toast({
+      title: "Error",
+      description: error instanceof Error ? error.message : "Failed to create sale",
+      variant: "destructive"
+    })
+    
+    // Play error sound
+    if (typeof window !== 'undefined' && window.Audio) {
+      try {
+        const audio = new Audio('/sounds/error.mp3')
+        audio.play().catch(e => console.log('Audio play failed:', e))
+      } catch (e) {
+        console.log('Sound playback error:', e)
+      }
+    }
+  } finally {
+    setIsProcessing(false)
+  }
+}
+
+
+  const scrollCategories = (direction: 'left' | 'right') => {
+    if (categoriesContainerRef.current) {
+      const scrollAmount = 200
+      const currentScroll = categoriesContainerRef.current.scrollLeft
+      const newScroll = direction === 'left' 
+        ? currentScroll - scrollAmount 
+        : currentScroll + scrollAmount
+      
+      categoriesContainerRef.current.scrollTo({
+        left: newScroll,
+        behavior: 'smooth'
+      })
+    }
   }
 
-  const handleReferenceChange = (value: string, index: number) => {
-    const newPayments = [...payments]
-    newPayments[index] = { ...newPayments[index], reference: value }
-    setPayments(newPayments)
-  }
-
-  // Replace the old payment section with this new one
+  // Payment section component
   const paymentSection = (
     <div className="space-y-4">
       <Separator />
-      {/* <div className="font-medium flex items-center justify-between">
-        <span>Payment Details</span>
-        {remainingAmount > 0 && payments.length < 4 && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleAddPayment}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Add Payment
-          </Button>
-        )}
-      </div> */}
-
       {payments.map((payment, index) => (
         <div key={index} className="space-y-2 border p-3 rounded-lg">
-          {/* <div className="flex items-center justify-between">
-            <Label>Payment Method {index + 1}</Label>
-            {index > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleRemovePayment(index)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            )}
-          </div> */}
-
-          {/* <Select
-            value={payment.method}
-            onValueChange={(value) => handlePaymentMethodChange(value, index)}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="cash">Cash</SelectItem>
-              <SelectItem value="card">Credit/Debit Card</SelectItem>
-              <SelectItem value="mobile">Mobile Payment</SelectItem>
-              <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
-            </SelectContent>
-          </Select> */}
-
-          {/* <div className="space-y-2">
-            <Label>Amount</Label>
-            <Input
-              type="number"
-              step="0.01"
-              min="0"
-              value={payment.amount?.toFixed(2) || ""}
-              onChange={(e) => handleAmountChange(e.target.value, index)}
-              disabled
-            />
-          </div> */}
-
           {payment.method === "cash" && (
             <div className="space-y-2">
               <Label>Cash</Label>
               <div className="flex gap-2">
                 <Input
-                 
-                 type="number"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="Enter cash amount"
                   onChange={(e) => handleAmountTenderedChange(e.target.value, index)}
                 />
                 <Button
@@ -809,6 +1174,18 @@ function POSPageContent() {
     </div>
   )
 
+  // Show loading state while checking authentication
+  if (status === 'loading' || !session?.user) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-gray-50">
+        <div className="flex flex-col items-center space-y-4">
+          <Loader2 className="h-12 w-12 text-blue-600 animate-spin" />
+          <p className="text-gray-600">Loading POS system...</p>
+        </div>
+      </div>
+    )
+  }
+
   if (productsLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -821,39 +1198,12 @@ function POSPageContent() {
   }
 
   return (
-    <div className="h-[calc(100vh-10rem)]  bg-gray-50 flex flex-col">
+    <div className="h-[calc(100vh-10rem)] bg-gray-50 flex flex-col">
       {/* Header */}
       <header className="bg-white border-b">
         <div className="container mx-auto px-4 py-3 flex items-center justify-between">
           <h1 className="text-2xl font-bold text-gray-800">POS System</h1>
           <div className="flex items-center space-x-4">
-            <div className="relative w-64">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input
-                ref={searchInputRef}
-                placeholder="Scan barcode..."
-                className="sr-only" // Hide the input visually but keep it accessible
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                onKeyDown={(e) => {
-                  // Prevent form submission on enter
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    const value = (e.target as HTMLInputElement).value.trim();
-                    if (value) {
-                      handleBarcodeScan(value);
-                    }
-                  }
-                }}
-                autoFocus
-              />
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="flex items-center px-4 py-2 rounded-lg bg-gray-50">
-                  <Search className="h-4 w-4 text-gray-400 mr-2" />
-                  <span className="text-gray-500">Ready to scan...</span>
-                </div>
-              </div>
-            </div>
             <div className="relative w-64 flex">
               <div className="relative flex-1">
                 <Input
@@ -883,26 +1233,50 @@ function POSPageContent() {
                 <Search className="h-4 w-4" />
               </Button>
             </div>
-            <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-              <SelectTrigger className="w-40 bg-gray-50 border-0">
-                <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
-              <SelectContent>
-                {categories.map((category) => (
-                  <SelectItem key={category} value={category}>
-                    {category === "all" ? "All Categories" : category}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Products Grid */}
         <div className="flex-1 overflow-y-auto p-4">
+          <div className="relative items-center py-4">
+            {/* Categories container */}
+            <div className='flex bg-white p-4 rounded-md'>
+              <div 
+                ref={categoriesContainerRef}
+                className="flex-1 overflow-x-auto scrollbar-hide"
+              >
+                <div className="flex space-x-2 py-1 min-w-max">
+                  {categories.map((category) => (
+                    <button
+                      key={category}
+                      onClick={() => setSelectedCategory(category)}
+                      className={`
+                        px-4 py-3 rounded-lg border transition-all duration-200
+                        flex flex-col items-center justify-center min-w-[120px]
+                        h-[70px] shrink-0
+                        ${selectedCategory === category 
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-md' 
+                          : 'bg-gray-200 text-gray-700 border-gray-200 hover:bg-gray-100 hover:border-gray-300'
+                        }
+                      `}
+                    >
+                      <span className="font-medium text-sm">
+                        {category === "all" ? "All Products" : category}
+                      </span>
+                      {selectedCategory === category && (
+                        <div className="mt-1">
+                          <div className="h-1 w-6 bg-white/50 rounded-full"></div>
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
             {products.length > 0 ? (
               products.map((product) => (
@@ -982,43 +1356,9 @@ function POSPageContent() {
 
           {/* Order Summary */}
           <div className="border-t p-4 space-y-4">
-            {/* Customer and Discount */}
-            <div className="space-y-2">
-              <div className="grid grid-cols-2 gap-2">
-               
-                {/* Discount */}
-                {/* <div>
-                  <Label htmlFor="discount" className="text-xs font-medium text-gray-500">Discount</Label>
-                  <div className="relative">
-                    <Input
-                      id="discount"
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={discount}
-                      onChange={(e) => setDiscount(Number(e.target.value))}
-                      className="h-9 pl-8"
-                    />
-                    <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">%</span>
-                  </div>
-                </div> */}
-              </div>
-              {/* <Textarea
-                placeholder="Order notes (optional)"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="min-h-[60px] text-sm"
-              /> */}
-            </div>
-
             {/* Bill Summary */}
             <div className="space-y-4">
               <div className="space-y-3">
-                {/* <div className="flex justify-between">
-                  <span className="text-sm text-muted-foreground">Subtotal</span>
-                  <span className="text-sm font-medium">{formatCurrency(subtotal, currency)}</span>
-                </div> */}
-                
                 {/* Item-level discounts */}
                 {itemDiscounts.length > 0 && (
                   <div className="space-y-1">
@@ -1067,49 +1407,31 @@ function POSPageContent() {
             {paymentSection}
 
             {/* Action Buttons */}
-            <div className="space-y-2">
-              <Button
-                className="w-full h-12 text-base font-medium"
-                size="lg"
-                disabled={cart.length === 0 || isProcessing || remainingAmount > 0}
-                onClick={() => handlePaymentConfirm(payments)}
-              >
-                {isProcessing ? (
-                  <>
-                    <Loader2 className="h-5 w-5 mr-2 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  <>
-                    <CreditCard className="h-5 w-5 mr-2" />
-                    Pay {remainingAmount > 0 ? formatCurrency(remainingAmount, currency) : formatCurrency(total, currency)}
-                  </>
-                )}
-              </Button>
-            </div>
-
-            {/* Printer Status */}
-            {/* <div className="text-xs text-gray-500 pt-2 border-t flex items-center justify-between">
-              <div className="flex items-center">
-                <Printer className={`h-3 w-3 mr-1 ${connectedPrinter ? 'text-green-500' : 'text-red-500'}`} />
-                <span>{connectedPrinter ? connectedPrinter.name : 'Printer not connected'}</span>
-              </div>
-              {!connectedPrinter && (
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="text-xs h-6"
-                  onClick={checkPrinters}
-                >
-                  Connect
-                </Button>
-              )}
-            </div> */}
+           <div className="space-y-2">
+  <Button
+    className="w-full h-12 text-base font-medium"
+    size="lg"
+    disabled={cart.length === 0 || isProcessing}
+    onClick={handlePaymentConfirm} // Changed from () => handlePaymentConfirm(payments)
+  >
+    {isProcessing ? (
+      <>
+        <Loader2 className="h-5 w-5 mr-2 animate-spin" />
+        Processing...
+      </>
+    ) : (
+      <>
+        <CreditCard className="h-5 w-5 mr-2" />
+        Pay {formatCurrency(total, currency)}
+      </>
+    )}
+  </Button>
+</div>
           </div>
         </div>
       </div>
 
-      {/* Receipt Template */}
+      {/* Receipt Template (hidden) */}
       <div className="absolute" style={{ left: '-9999px' }}>
         {saleResponse?.data?.sale && (
           <div ref={receiptRef}>
@@ -1122,7 +1444,6 @@ function POSPageContent() {
                   city: "",
                   state: "",
                   zipCode: "",
-                //  country: ""
                 },
                 phone: "",
                 currency: currency
@@ -1146,13 +1467,26 @@ function POSPageContent() {
       )}
 
       {/* Payment Dialog */}
-      <PaymentDialog
-        isOpen={showPaymentDialog}
-        onClose={() => setShowPaymentDialog(false)}
-        totalAmount={total}
-        onConfirmPayment={handlePaymentConfirm}
-        currency={currency}
-      />
+<PaymentDialog
+  isOpen={showPaymentDialog}
+  onClose={() => setShowPaymentDialog(false)}
+  totalAmount={total}
+  onConfirmPayment={handlePaymentConfirm} // No parameters needed now
+  currency={currency}
+/>
+
+      {/* Receipt Dialog */}
+      {showReceiptDialog && currentReceiptData && (
+        <ReceiptDialog
+          receiptData={currentReceiptData}
+          isOpen={showReceiptDialog}
+          onClose={() => {
+            setShowReceiptDialog(false)
+            setCurrentReceiptData(null)
+          }}
+          currency={currency}
+        />
+      )}
     </div>
   )
 }

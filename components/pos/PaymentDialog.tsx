@@ -41,7 +41,7 @@ export function PaymentDialog({
   onClose,
   totalAmount,
   onConfirmPayment,
-  currency = 'LKR'
+  currency = 'PHP'
 }: PaymentDialogProps) {
   const [payments, setPayments] = useState<Payment[]>([{ method: "cash", amount: totalAmount }])
   const [remainingAmount, setRemainingAmount] = useState(0)

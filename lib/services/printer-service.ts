@@ -1,5 +1,4 @@
 import html2canvas from 'html2canvas';
-import { jsPDF } from 'jspdf';
 
 export interface PrintData {
   storeName: string;
@@ -27,7 +26,10 @@ class PrinterService {
   private connectionCheckInterval: NodeJS.Timeout | null = null;
 
   constructor() {
-    this.initializePrinter();
+    // Only initialize in browser environment
+    if (typeof window !== 'undefined') {
+      this.initializePrinter();
+    }
   }
 
   private async initializePrinter() {
@@ -40,6 +42,9 @@ class PrinterService {
   }
 
   private startConnectionMonitoring() {
+    // Only in browser environment
+    if (typeof window === 'undefined') return;
+    
     // Check printer connection every 30 seconds
     this.connectionCheckInterval = setInterval(async () => {
       try {
@@ -175,7 +180,7 @@ class PrinterService {
   }
 
   private async downloadReceiptAsPDF(data: PrintData): Promise<{ success: boolean; message: string }> {
-    if (typeof document === 'undefined') {
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
       throw new Error('PDF generation is only available in browser environments');
     }
 
@@ -188,7 +193,7 @@ class PrinterService {
       tempDiv.style.left = '-9999px';
       tempDiv.style.width = '226px'; // 80mm in pixels at 72dpi
       tempDiv.style.padding = '10px';
-      tempDiv.style.fontFamily = 'Arial, sans-serif'; // Use standard font
+      tempDiv.style.fontFamily = 'Arial, sans-serif';
       tempDiv.style.fontSize = '12px';
       tempDiv.style.lineHeight = '1.2';
       tempDiv.style.color = '#000';
@@ -260,8 +265,8 @@ class PrinterService {
 
       // Use html2canvas to render the receipt
       const canvas = await html2canvas(tempDiv, {
-        scale: 3, // Higher scale for better quality
-        width: 226, // 80mm in pixels at 72dpi
+        scale: 2,
+        width: 226,
         windowWidth: 226,
         useCORS: true,
         logging: false,
@@ -270,40 +275,172 @@ class PrinterService {
         removeContainer: true
       });
       
-      // Calculate PDF dimensions
-      const pdfWidth = 127; // mm
-      // const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-      const pdfHeight = 215.9;
+      // Create a new window with the image for printing
+      const printWindow = window.open('', '_blank');
+      if (!printWindow) {
+        throw new Error('Failed to open print window. Please allow pop-ups for this site.');
+      }
 
-      // Create PDF with built-in 'courier' font to avoid font loading issues
-      const pdf = new jsPDF({
-        orientation: pdfHeight > pdfWidth ? 'portrait' : 'landscape',
-        unit: 'mm',
-        format: [pdfWidth, pdfHeight + 10] // Add some padding
-      });
+      printWindow.document.write(`
+        <html>
+          <head>
+            <title>Receipt ${data.receiptNo}</title>
+            <style>
+              body { margin: 0; padding: 10px; }
+              img { width: 100%; height: auto; }
+              @media print {
+                @page { margin: 0; size: 80mm auto; }
+                body { margin: 0; }
+              }
+            </style>
+          </head>
+          <body>
+            <img src="${canvas.toDataURL('image/png')}" alt="Receipt">
+            <script>
+              window.onload = function() {
+                window.print();
+                setTimeout(function() {
+                  window.close();
+                }, 500);
+              };
+            </script>
+          </body>
+        </html>
+      `);
       
-      // Set font to built-in 'courier' which is available by default
-      pdf.setFont('courier');
+      printWindow.document.close();
 
-      // Add image to PDF
-      const imgData = canvas.toDataURL('image/png', 1.0);
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-      
-      // Save the PDF
-      pdf.save(`receipt-${data.receiptNo}.pdf`);
-      
       return { 
         success: true, 
-        message: 'Receipt downloaded as PDF' 
+        message: 'Receipt opened for printing' 
       };
     } catch (error) {
       console.error('Error generating PDF:', error);
-      throw new Error('Failed to generate PDF receipt');
+      throw new Error('Failed to generate printable receipt');
     } finally {
       // Clean up the temporary div if it exists
       if (tempDiv && tempDiv.parentNode === document.body) {
         document.body.removeChild(tempDiv);
       }
+    }
+  }
+
+  // Alternative method using browser print API directly
+  async printReceiptDirect(data: PrintData): Promise<{ success: boolean; message: string }> {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      throw new Error('Direct printing is only available in browser environments');
+    }
+
+    let tempDiv: HTMLDivElement | null = null;
+    
+    try {
+      // Create a temporary div to render the receipt
+      tempDiv = document.createElement('div');
+      tempDiv.id = 'receipt-to-print';
+      tempDiv.style.width = '80mm';
+      tempDiv.style.minHeight = '100%';
+      tempDiv.style.padding = '10px';
+      tempDiv.style.fontFamily = "'Courier New', monospace";
+      tempDiv.style.fontSize = '12px';
+      tempDiv.style.lineHeight = '1.2';
+      tempDiv.style.color = '#000';
+      tempDiv.style.backgroundColor = '#fff';
+      tempDiv.style.boxSizing = 'border-box';
+      
+      // Build receipt content
+      tempDiv.innerHTML = this.generateReceiptHTML(data);
+      
+      // Append to body for printing
+      document.body.appendChild(tempDiv);
+      
+      // Print the receipt
+      window.print();
+      
+      return { 
+        success: true, 
+        message: 'Receipt printed successfully' 
+      };
+    } catch (error) {
+      console.error('Direct printing error:', error);
+      throw new Error('Failed to print receipt directly');
+    } finally {
+      // Clean up the temporary div if it exists
+      if (tempDiv && tempDiv.parentNode === document.body) {
+        document.body.removeChild(tempDiv);
+      }
+    }
+  }
+
+  private generateReceiptHTML(data: PrintData): string {
+    const formattedDate = new Date().toLocaleDateString('en-GB');
+    
+    return `
+      <div style="width: 100%; text-align: center; white-space: nowrap;">
+        <div style="text-align: center; margin-bottom: 10px;">
+          <div style="font-weight: bold; font-size: 16px; margin-bottom: 5px;">${data.storeName}</div>
+          <div style="font-size: 10px;">${data.address}</div>
+          <div style="font-size: 10px; margin-bottom: 10px;">${data.phone}</div>
+        </div>
+        
+        <div style="border-top: 1px dashed #000; margin: 10px 0;"></div>
+        
+        <div style="text-align: left; margin-bottom: 10px;">
+          <div style="display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 5px;">
+            <span>Receipt #: ${data.receiptNo}</span>
+            <span>${formattedDate} ${data.time}</span>
+          </div>
+          <div style="font-size: 10px; margin-bottom: 10px;">Cashier: ${data.cashier}</div>
+          
+          <div style="margin: 10px 0;">
+            ${data.items.map(item => `
+              <div style="display: flex; justify-content: space-between; margin: 3px 0; font-size: 11px;">
+                <span>${item.quantity} x ${item.name}</span>
+                <span>${item.price.toFixed(2)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        
+        <div style="border-top: 1px dashed #000; margin: 10px 0;"></div>
+        
+        <div style="text-align: right; margin-bottom: 10px;">
+          <div style="display: flex; justify-content: space-between; margin: 5px 0; font-size: 12px;">
+            <span>SUBTOTAL:</span>
+            <span>${data.subtotal.toFixed(2)}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin: 5px 0; font-size: 12px;">
+            <span>DISCOUNT:</span>
+            <span>${data.discount ? data.discount.toFixed(2) : '0.00'}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin: 8px 0; font-weight: bold; font-size: 14px;">
+            <span>TOTAL:</span>
+            <span>${data.total.toFixed(2)}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin: 5px 0; font-size: 12px;">
+            <span>CASH:</span>
+            <span>${data.cash.toFixed(2)}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin: 8px 0; font-weight: bold; font-size: 14px;">
+            <span>CHANGE:</span>
+            <span>${data.change.toFixed(2)}</span>
+          </div>
+        </div>
+        
+        <div style="border-top: 1px dashed #000; margin: 10px 0;"></div>
+        
+        <div style="text-align: center; font-size: 10px; color: #555; margin-top: 15px;">
+          <div style="margin: 5px 0;">Thank you for shopping with us!</div>
+          <div style="margin: 5px 0;">${new Date().getFullYear()} ${data.storeName}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Clean up resources
+  destroy() {
+    if (this.connectionCheckInterval) {
+      clearInterval(this.connectionCheckInterval);
+      this.connectionCheckInterval = null;
     }
   }
 }

@@ -61,7 +61,7 @@ export function ReceiptTemplate({ sale, store }: ReceiptTemplateProps) {
     return item.productId.name || 'Unknown Item'
   }
 
-  const currency = store.currency || 'LKR'
+  const currency = store.currency || 'PHP'
 
   return (
     <>
@@ -337,9 +337,7 @@ export function ReceiptTemplate({ sale, store }: ReceiptTemplateProps) {
           </div>
         </div>
 
-        <div className="developer-info">
-          Software developed by Deelaka - 0752056898
-        </div>
+   
       </div>
     </>
   )

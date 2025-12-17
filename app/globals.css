@@ -55,7 +55,51 @@
     --muted-foreground: 215 20.2% 65.1%;
     --accent: 217.2 32.6% 17.5%;
     --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
+    --destructive:   {/* Customer search results dropdown */}
+      {(customerSearchResults.length > 0 || isSearchingCustomers) && !selectedCustomer && (
+        <div className="absolute z-50 w-full mt-1 bg-white border rounded-md shadow-lg">
+          {isSearchingCustomers ? (
+            <div className="p-3 text-center">
+              <Loader2 className="h-4 w-4 mx-auto animate-spin" />
+            </div>
+          ) : (
+            <div className="max-h-60 overflow-y-auto">
+              {customerSearchResults.map((customer) => (
+                <button
+                  key={customer._id}
+                  onClick={() => handleCustomerSelect(customer)}
+                  className="w-full px-3 py-2 text-left hover:bg-gray-50 border-b last:border-b-0"
+                >
+                  <div className="font-medium">{customer.name}</div>
+                  {customer.phone && (
+                    <div className="text-sm text-gray-500">{customer.phone}</div>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      
+      {/* Selected customer display */}
+      {selectedCustomer && (
+        <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-md">
+          <div className="flex justify-between items-center">
+            <div>
+              <div className="font-medium">{selectedCustomer.name}</div>
+              {selectedCustomer.phone && (
+                <div className="text-sm text-gray-600">{selectedCustomer.phone}</div>
+              )}
+            </div>
+            <Badge variant="outline" className="bg-white">
+              Customer
+            </Badge>
+          </div>
+        </div>
+      )}
+    </div>
+  </div>
+
     --destructive-foreground: 210 40% 98%;
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;

@@ -42,7 +42,7 @@ interface BillPreviewDialogProps {
   currency?: string
 }
 
-export function BillPreviewDialog({ isOpen, onClose, sale, currency = 'LKR' }: BillPreviewDialogProps) {
+export function BillPreviewDialog({ isOpen, onClose, sale, currency = 'PHP' }: BillPreviewDialogProps) {
   const receiptRef = React.useRef<HTMLDivElement>(null)
   const [isPrinting, setIsPrinting] = useState(false)
   const [store, setStore] = useState<{

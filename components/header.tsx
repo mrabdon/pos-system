@@ -125,7 +125,7 @@ export function Header({ defaultExpanded = true, onToggle, className = "" }: Hea
                 relative transition-all duration-300 ease-out
                 ${searchFocused ? 'scale-105' : 'scale-100'}
               `}>
-                <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4 transition-all duration-200 z-10" />
+                {/* <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4 transition-all duration-200 z-10" />
                 <Input 
                   placeholder="Search products, customers..." 
                   className={`
@@ -137,7 +137,7 @@ export function Header({ defaultExpanded = true, onToggle, className = "" }: Hea
                   `}
                   onFocus={() => setSearchFocused(true)}
                   onBlur={() => setSearchFocused(false)}
-                />
+                /> */}
                 {/* Search highlight effect */}
                 <div className={`
                   absolute inset-0 rounded-xl bg-gradient-to-r from-blue-400/20 to-indigo-400/20 

@@ -1,6 +1,6 @@
 const { MongoClient } = require("mongodb");
 
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/pos_system";
+const MONGODB_URI = process.env.MONGODB_URI ;
 
 async function addGroceryProducts() {
   const client = new MongoClient(MONGODB_URI);
